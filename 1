@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polymarket Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0b0d;--bg2:#111318;--bg3:#181c23;--bg4:#1e2330;
+  --border:#2a2f3d;--border2:#374057;
+  --text:#e8eaf0;--text2:#8b91a8;--text3:#5a607a;
+  --green:#22d07a;--green-dim:#0f3d24;--green-text:#1aa860;
+  --red:#f04b4b;--red-dim:#3d1010;--red-text:#d03636;
+  --blue:#4a9eff;--blue-dim:#0d2540;--blue-text:#3a7fd0;
+  --yellow:#f0b429;--yellow-dim:#3d2a06;
+  --accent:#4a9eff;
+  --radius:6px;--radius-lg:10px;
+  --font-mono:'JetBrains Mono',monospace;
+  --font-ui:'Syne',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font-mono);min-height:100vh;font-size:13px}
+
+/* HEADER */
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-family:var(--font-ui);font-weight:700;font-size:17px;letter-spacing:.02em;color:var(--text)}
+.logo span{color:var(--accent)}
+.header-right{display:flex;align-items:center;gap:16px}
+.live-badge{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,208,122,.4)}50%{opacity:.6;box-shadow:0 0 0 4px rgba(34,208,122,0)}}
+.htime{font-size:11px;color:var(--text3)}
+
+/* LAYOUT */
+.container{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 53px)}
+
+/* LEFT PANEL */
+.left{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.panel-hdr{padding:14px 16px;border-bottom:1px solid var(--border);font-family:var(--font-ui);font-size:11px;font-weight:500;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.input-wrap{padding:12px 16px;border-bottom:1px solid var(--border)}
+.addr-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:11px;outline:none;transition:border .15s}
+.addr-input:focus{border-color:var(--border2)}
+.addr-input::placeholder{color:var(--text3)}
+.add-btn{margin-top:8px;width:100%;background:var(--blue-dim);border:1px solid var(--blue-text);border-radius:var(--radius);padding:7px;color:var(--blue);font-family:var(--font-mono);font-size:11px;cursor:pointer;transition:all .15s}
+.add-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.wallet-list{flex:1;overflow-y:auto;padding:8px}
+.wallet-list::-webkit-scrollbar{width:4px}
+.wallet-list::-webkit-scrollbar-track{background:transparent}
+.wallet-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.wallet-item{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px;margin-bottom:8px;cursor:pointer;transition:border .15s;position:relative}
+.wallet-item:hover{border-color:var(--border2)}
+.wallet-item.active{border-color:var(--accent);background:var(--blue-dim)}
+.wi-addr{font-size:11px;color:var(--text2);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
+.wi-addr-text{color:var(--text)}
+.wi-remove{cursor:pointer;color:var(--text3);font-size:14px;line-height:1;transition:color .1s}
+.wi-remove:hover{color:var(--red)}
+.wi-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.wi-stat{background:var(--bg2);border-radius:var(--radius);padding:6px 8px}
+.wi-stat-l{font-size:9px;color:var(--text3);margin-bottom:2px}
+.wi-stat-v{font-size:13px;font-weight:600}
+.wr-green{color:var(--green)}
+.wi-loading{color:var(--text3);font-size:11px;padding:4px 0}
+.tag{font-size:9px;font-weight:600;padding:1px 6px;border-radius:4px;display:inline-block}
+.tag-new{background:rgba(74,158,255,.15);color:var(--blue);margin-left:6px}
+.stats-bar{padding:12px 16px;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sb-item{background:var(--bg3);border-radius:var(--radius);padding:8px 10px}
+.sb-l{font-size:9px;color:var(--text3);margin-bottom:2px}
+.sb-v{font-size:16px;font-weight:600}
+
+/* RIGHT PANEL */
+.right{display:flex;flex-direction:column;overflow:hidden}
+.tabbar{background:var(--bg2);border-bottom:1px solid var(--border);display:flex;padding:0 20px;gap:4px}
+.tabitem{padding:12px 16px;font-family:var(--font-ui);font-size:12px;font-weight:500;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;user-select:none}
+.tabitem.on{color:var(--text);border-bottom-color:var(--accent)}
+.tabitem:hover:not(.on){color:var(--text);border-bottom-color:var(--border2)}
+.controls{padding:10px 20px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.ctrl-label{font-size:10px;color:var(--text3)}
+.ctrl-select{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:11px;outline:none;cursor:pointer}
+.ctrl-select:focus{border-color:var(--border2)}
+.refresh-btn{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:5px 12px;color:var(--text2);font-family:var(--font-mono);font-size:11px;cursor:pointer;transition:all .15s}
+.refresh-btn:hover{color:var(--text);border-color:var(--border2)}
+.refresh-btn:disabled{opacity:.4;cursor:default}
+.timer-pill{margin-left:auto;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:11px;color:var(--text2)}
+.timer-pill span{color:var(--green)}
+.content-area{flex:1;overflow-y:auto;padding:16px 20px}
+.content-area::-webkit-scrollbar{width:4px}
+.content-area::-webkit-scrollbar-track{background:transparent}
+.content-area::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* TRADE CARD */
+.tc{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:11px 14px;margin-bottom:6px;display:grid;grid-template-columns:52px 1fr 90px;gap:10px;align-items:center;transition:border .1s;cursor:default}
+.tc:hover{border-color:var(--border2)}
+.tc.fresh{border-left:2px solid var(--green);animation:slide .25s ease}
+@keyframes slide{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+.badge{font-size:10px;font-weight:600;padding:3px 8px;border-radius:4px;text-align:center;letter-spacing:.04em}
+.badge.b{background:var(--green-dim);color:var(--green);border:1px solid var(--green-text)}
+.badge.s{background:var(--red-dim);color:var(--red);border:1px solid var(--red-text)}
+.tc-market{font-size:12px;color:var(--text);line-height:1.4;margin-bottom:3px}
+.tc-out{font-size:10px;color:var(--blue);margin-bottom:2px}
+.tc-wallet{font-size:10px;color:var(--text3)}
+.tc-amt{font-size:13px;font-weight:600;text-align:right;color:var(--text)}
+.tc-price{font-size:10px;color:var(--text2);text-align:right;margin-bottom:2px}
+.tc-time{font-size:10px;color:var(--text3);text-align:right}
+
+/* POSITIONS */
+.pos-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px;margin-bottom:6px;display:grid;grid-template-columns:60px 1fr 90px;gap:10px;align-items:center}
+.pnl-pos{color:var(--green)}
+.pnl-neg{color:var(--red)}
+
+/* WALLET DETAIL */
+.wd-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:10px}
+.wd-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.wd-addr-full{font-family:var(--font-mono);font-size:10px;color:var(--text3);word-break:break-all;line-height:1.6;margin-bottom:2px}
+.wd-trades-count{font-size:16px;font-weight:600}
+.wd-wr{text-align:right}
+.wd-wr-l{font-size:10px;color:var(--text3)}
+.wd-wr-v{font-size:22px;font-weight:700;color:var(--green)}
+.wd-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wd-cell{background:var(--bg3);border-radius:var(--radius);padding:8px 10px}
+.wd-cl{font-size:9px;color:var(--text3);margin-bottom:3px;text-transform:uppercase;letter-spacing:.06em}
+.wd-cv{font-size:15px;font-weight:600}
+.err-line{font-size:10px;color:var(--red);margin-top:8px;padding:6px 8px;background:var(--red-dim);border-radius:var(--radius)}
+
+/* EMPTY */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text3)}
+.empty-state .big{font-size:30px;margin-bottom:12px;opacity:.3}
+.empty-state p{font-size:12px;line-height:1.8}
+
+/* NOTIFICATION TOAST */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:1px solid var(--green);border-radius:var(--radius-lg);padding:10px 16px;font-size:12px;color:var(--green);z-index:9999;transform:translateY(20px);opacity:0;transition:all .25s;max-width:300px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.warn{border-color:var(--yellow);color:var(--yellow)}
+
+/* SCROLLBAR GLOBAL */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">poly<span>track</span></div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div><span id="live-label">Connecting…</span></div>
+    <div class="htime" id="htime"></div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- LEFT: wallet list -->
+  <div class="left">
+    <div class="panel-hdr">
+      <span>Tracked Wallets</span>
+      <span id="wallet-count" style="color:var(--accent)">0</span>
+    </div>
+    <div class="input-wrap">
+      <input class="addr-input" id="wi" placeholder="0x…  wallet address" />
+      <button class="add-btn" onclick="addWallet()">+ Add Wallet</button>
+    </div>
+    <div class="wallet-list" id="wlist"></div>
+    <div class="stats-bar">
+      <div class="sb-item"><div class="sb-l">Total Trades</div><div class="sb-v" id="s-trades">0</div></div>
+      <div class="sb-item"><div class="sb-l">Alerts Fired</div><div class="sb-v" id="s-alerts" style="color:var(--yellow)">0</div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: feed -->
+  <div class="right">
+    <div class="tabbar">
+      <div class="tabitem on" onclick="switchTab('feed',this)">Live Feed</div>
+      <div class="tabitem" onclick="switchTab('wallets',this)">Wallets</div>
+      <div class="tabitem" onclick="switchTab('positions',this)">Positions</div>
+    </div>
+    <div class="controls">
+      <span class="ctrl-label">AUTO-REFRESH</span>
+      <select class="ctrl-select" id="rsel" onchange="setRefresh(+this.value)">
+        <option value="15">15s</option>
+        <option value="30" selected>30s</option>
+        <option value="60">60s</option>
+        <option value="120">2m</option>
+        <option value="0">Off</option>
+      </select>
+      <button class="refresh-btn" onclick="refreshAll()" id="rbtn">↻ Refresh now</button>
+      <span class="ctrl-label" style="margin-left:8px">FILTER</span>
+      <select class="ctrl-select" id="fsel" onchange="renderFeed()">
+        <option value="all">All trades</option>
+        <option value="buy">BUY only</option>
+        <option value="sell">SELL only</option>
+      </select>
+      <div class="timer-pill">Next: <span id="stimer">—</span></div>
+    </div>
+    <div class="content-area" id="content"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DA = 'https://data-api.polymarket.com';
+
+let wallets = [], trades = {}, positions = {}, seenIds = new Set();
+let alertTotal = 0, intv = 30, tick = 30, ivR = null, ivT = null, curTab = 'feed';
+
+// Clock
+setInterval(() => {
+  document.getElementById('htime').textContent = new Date().toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}, 1000);
+
+function sh(a) { return a.slice(0,6)+'…'+a.slice(-4); }
+function fmtAmt(t) {
+  const v = t.usdcSize || t.amount || t.collateralAmount;
+  if (v) return '$' + parseFloat(v).toFixed(2);
+  if (t.size) return parseFloat(t.size).toFixed(2) + ' shares';
+  if (t.price) return (parseFloat(t.price)*100).toFixed(1) + '¢';
+  return '';
+}
+function fmtPrice(t) {
+  if (t.price) return '@' + (parseFloat(t.price)*100).toFixed(1) + '¢';
+  return '';
+}
+function fmtTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString('en',{month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'});
+}
+function isBuy(t) {
+  const s = (t.type || t.side || '').toLowerCase();
+  return s.includes('buy') || (s === '' && !s.includes('sell'));
+}
+
+function addWallet() {
+  const v = document.getElementById('wi').value.trim().toLowerCase();
+  if (!v.startsWith('0x') || v.length < 30) { toast('Invalid address', 'warn'); return; }
+  if (wallets.includes(v)) { toast('Already tracked', 'warn'); return; }
+  wallets.push(v);
+  trades[v] = { list: [], loading: true };
+  document.getElementById('wi').value = '';
+  renderWalletList();
+  fetchWallet(v, true);
+  updateStats();
+  toast(`Tracking ${sh(v)}`);
+}
+
+function removeWallet(a) {
+  wallets = wallets.filter(w => w !== a);
+  delete trades[a]; delete positions[a];
+  renderWalletList(); renderContent(); updateStats();
+}
+
+function renderWalletList() {
+  document.getElementById('wallet-count').textContent = wallets.length;
+  const c = document.getElementById('wlist');
+  if (!wallets.length) {
+    c.innerHTML = '<div style="padding:24px 8px;text-align:center;color:var(--text3);font-size:11px;line-height:1.8">No wallets yet.<br>Add an address above.</div>';
+    return;
+  }
+  c.innerHTML = wallets.map(a => {
+    const d = trades[a] || {};
+    const list = d.list || [];
+    const buys = list.filter(isBuy).length;
+    const sells = list.filter(t => !isBuy(t)).length;
+    const redeems = list.filter(t => (t.type||'').toUpperCase().includes('REDEEM'));
+    const wr = redeems.length >= 3 ? Math.round(redeems.filter(t => parseFloat(t.usdcSize||t.size||0) > 0).length / redeems.length * 100) : null;
+    return `<div class="wallet-item" id="wi-${a}">
+      <div class="wi-addr">
+        <span class="wi-addr-text">${sh(a)}</span>
+        <span class="wi-remove" onclick="removeWallet('${a}')">✕</span>
+      </div>
+      ${d.loading ? '<div class="wi-loading">Loading…</div>' : `
+      <div class="wi-stats">
+        <div class="wi-stat"><div class="wi-stat-l">Trades</div><div class="wi-stat-v">${list.length}</div></div>
+        <div class="wi-stat"><div class="wi-stat-l">Buy/Sell</div><div class="wi-stat-v">${buys}/${sells}</div></div>
+        <div class="wi-stat"><div class="wi-stat-l">Win Rate</div><div class="wi-stat-v ${wr !== null ? 'wr-green' : ''}">${wr !== null ? wr+'%' : '—'}</div></div>
+      </div>`}
+      ${d.error ? `<div class="err-line">⚠ ${d.error}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function fetchWallet(a, first) {
+  try {
+    const [ar, pr] = await Promise.allSettled([
+      fetch(`${DA}/activity?user=${a}&limit=100`).then(r => { if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
+      fetch(`${DA}/positions?user=${a}&sizeThreshold=.01&limit=100`).then(r => { if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    ]);
+
+    if (ar.status === 'fulfilled') {
+      const raw = ar.value;
+      const list = Array.isArray(raw) ? raw : (raw?.data || raw?.activity || raw?.trades || []);
+      const prev = trades[a]?.list || [];
+      const prevIds = new Set(prev.map(t => t.id || t.transactionHash || (a + t.timestamp + (t.asset||''))));
+      const newTs = [];
+      list.forEach(t => {
+        const id = t.id || t.transactionHash || (a + t.timestamp + (t.asset||''));
+        if (!first && !prevIds.has(id)) newTs.push(t);
+        seenIds.add(id);
+      });
+      trades[a] = { list, newTs, loading: false };
+      if (newTs.length > 0) {
+        alertTotal += newTs.length;
+        const msg = `${sh(a)}: ${newTs.length} new trade${newTs.length>1?'s':''}`;
+        toast(msg);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('Polymarket Alert', { body: msg });
+        }
+      }
+    } else {
+      trades[a] = { list: [], loading: false, error: ar.reason?.message || 'Fetch failed' };
+    }
+
+    if (pr.status === 'fulfilled') {
+      const raw = pr.value;
+      positions[a] = { list: Array.isArray(raw) ? raw : (raw?.data || raw?.positions || []) };
+    }
+
+  } catch(e) {
+    trades[a] = { list: [], loading: false, error: e.message };
+  }
+  document.getElementById('live-label').textContent = 'Live';
+  renderWalletList();
+  renderContent();
+  updateStats();
+}
+
+function renderContent() {
+  if (curTab === 'feed') renderFeed();
+  else if (curTab === 'wallets') renderWallets();
+  else if (curTab === 'positions') renderPositions();
+}
+
+function renderFeed() {
+  const c = document.getElementById('content');
+  const filter = document.getElementById('fsel')?.value || 'all';
+  const all = [];
+  wallets.forEach(a => (trades[a]?.list || []).forEach(t => all.push({...t, _w: a, _new: (trades[a]?.newTs||[]).includes(t)})));
+  
+  if (!all.length) {
+    c.innerHTML = `<div class="empty-state"><div class="big">◈</div><p>No trades loaded yet.<br>Add a wallet address on the left.</p></div>`;
+    return;
+  }
+
+  let filtered = all;
+  if (filter === 'buy') filtered = all.filter(isBuy);
+  if (filter === 'sell') filtered = all.filter(t => !isBuy(t));
+
+  filtered.sort((a, b) => (b.timestamp||0) - (a.timestamp||0));
+
+  c.innerHTML = filtered.slice(0, 200).map(t => {
+    const buy = isBuy(t);
+    const mkt = t.title || t.market || t.event?.title || t.conditionId || 'Unknown market';
+    const out = t.outcome || t.outcomeName || '';
+    return `<div class="tc${t._new?' fresh':''}">
+      <div><span class="badge ${buy?'b':'s'}">${buy?'BUY':'SELL'}</span></div>
+      <div>
+        <div class="tc-market">${mkt.length > 80 ? mkt.slice(0,80)+'…' : mkt}</div>
+        ${out ? `<div class="tc-out">→ ${out}</div>` : ''}
+        <div class="tc-wallet">${sh(t._w)}</div>
+      </div>
+      <div>
+        <div class="tc-price">${fmtPrice(t)}</div>
+        <div class="tc-amt">${fmtAmt(t)}</div>
+        <div class="tc-time">${fmtTime(t.timestamp)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderWallets() {
+  const c = document.getElementById('content');
+  if (!wallets.length) { c.innerHTML = `<div class="empty-state"><div class="big">◈</div><p>No wallets tracked yet.</p></div>`; return; }
+  c.innerHTML = wallets.map(a => {
+    const d = trades[a] || {};
+    const list = d.list || [];
+    const buys = list.filter(isBuy).length;
+    const sells = list.filter(t => !isBuy(t)).length;
+    const redeems = list.filter(t => (t.type||'').toUpperCase().includes('REDEEM'));
+    const wr = redeems.length >= 3 ? Math.round(redeems.filter(t => parseFloat(t.usdcSize||t.size||0)>0).length/redeems.length*100) : null;
+    const vol = list.reduce((s,t) => s + parseFloat(t.usdcSize||t.collateralAmount||0), 0);
+    return `<div class="wd-card">
+      <div class="wd-header">
+        <div>
+          <div class="wd-addr-full">${a}</div>
+          <div class="wd-trades-count">${list.length} trades</div>
+        </div>
+        ${wr !== null ? `<div class="wd-wr"><div class="wd-wr-l">WIN RATE</div><div class="wd-wr-v">${wr}%</div></div>` : ''}
+      </div>
+      <div class="wd-grid">
+        <div class="wd-cell"><div class="wd-cl">Buys</div><div class="wd-cv" style="color:var(--green)">${buys}</div></div>
+        <div class="wd-cell"><div class="wd-cl">Sells</div><div class="wd-cv" style="color:var(--red)">${sells}</div></div>
+        <div class="wd-cell"><div class="wd-cl">Redeems</div><div class="wd-cv">${redeems.length}</div></div>
+        <div class="wd-cell"><div class="wd-cl">Volume</div><div class="wd-cv">$${vol.toFixed(0)}</div></div>
+      </div>
+      ${d.error ? `<div class="err-line">⚠ ${d.error}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderPositions() {
+  const c = document.getElementById('content');
+  const all = [];
+  wallets.forEach(a => (positions[a]?.list||[]).forEach(p => all.push({...p,_w:a})));
+  if (!all.length) { c.innerHTML = `<div class="empty-state"><div class="big">◈</div><p>No open positions found.</p></div>`; return; }
+  c.innerHTML = all.map(p => {
+    const mkt = p.title || p.market || p.conditionId || 'Market';
+    const out = p.outcome || p.outcomeName || '';
+    const val = parseFloat(p.currentValue || p.size || 0);
+    const pnl = p.cashPnl || p.pnl || null;
+    const yes = out.toLowerCase() === 'yes' || out === '1';
+    return `<div class="pos-card">
+      <div><span class="badge ${yes?'b':'s'}">${out || 'POS'}</span></div>
+      <div>
+        <div class="tc-market">${mkt.length>80?mkt.slice(0,80)+'…':mkt}</div>
+        <div class="tc-wallet">${sh(p._w)}</div>
+      </div>
+      <div>
+        <div class="tc-amt">$${val.toFixed(2)}</div>
+        ${pnl !== null ? `<div class="tc-time ${parseFloat(pnl)>=0?'pnl-pos':'pnl-neg'}">P&L $${parseFloat(pnl).toFixed(2)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  document.getElementById('s-trades').textContent = wallets.reduce((s,a) => s + (trades[a]?.list?.length||0), 0);
+  document.getElementById('s-alerts').textContent = alertTotal;
+}
+
+function switchTab(name, el) {
+  curTab = name;
+  document.querySelectorAll('.tabitem').forEach(t => t.classList.remove('on'));
+  el.classList.add('on');
+  renderContent();
+}
+
+async function refreshAll() {
+  if (!wallets.length) { toast('No wallets tracked', 'warn'); return; }
+  const btn = document.getElementById('rbtn');
+  btn.textContent = 'Loading…'; btn.disabled = true;
+  await Promise.all(wallets.map(a => fetchWallet(a, false)));
+  btn.textContent = '↻ Refresh now'; btn.disabled = false;
+  tick = intv;
+}
+
+function setRefresh(v) {
+  intv = v; clearInterval(ivR); clearInterval(ivT);
+  if (v > 0) {
+    tick = v;
+    document.getElementById('stimer').textContent = tick + 's';
+    ivT = setInterval(() => {
+      tick--;
+      document.getElementById('stimer').textContent = tick + 's';
+      if (tick <= 0) { refreshAll(); tick = intv; }
+    }, 1000);
+    ivR = setInterval(refreshAll, v * 1000);
+  } else {
+    document.getElementById('stimer').textContent = 'Off';
+  }
+}
+
+let toastTimeout;
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type === 'warn' ? ' warn' : '');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// Notifications
+if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
+
+// Init
+document.getElementById('htime').textContent = new Date().toLocaleTimeString();
+renderContent();
+setRefresh(30);
+</script>
+</body>
+</html>
